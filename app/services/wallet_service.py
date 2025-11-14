@@ -20,6 +20,20 @@ class WalletService:
         self, user_id: uuid.UUID, wallet_data: WalletCreate, org_id: uuid.UUID
     ) -> Wallet:
         """Create a new wallet for a user"""
+        # Enforce max wallet creation limit per user (3 wallets per user within org)
+        total_wallets_result = await self.db.execute(
+            select(func.count(Wallet.id)).where(
+                Wallet.user_id == user_id,
+                Wallet.org_id == org_id,
+            )
+        )
+        total_wallets = total_wallets_result.scalar() or 0
+        if total_wallets >= 3:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Max wallet limit is three per user",
+            )
+
         # Check if user already has a primary wallet of this type
         if wallet_data.type == WalletType.PRIMARY:
             existing_wallet = await self.db.execute(
