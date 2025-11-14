@@ -79,9 +79,9 @@ app.add_middleware(
 )
 
 # Include routers
-app.include_router(auth.router, prefix="/api/v1")
-app.include_router(wallets.router, prefix="/api/v1")
-app.include_router(transactions.router, prefix="/api/v1")
+app.include_router(auth.router, prefix="/api")
+app.include_router(wallets.router, prefix="/api")
+app.include_router(transactions.router, prefix="/api")
 
 
 @app.get("/", tags=["Root"])
@@ -107,10 +107,10 @@ async def health_check():
     }
 
 
-@app.get("/api/v1/health", tags=["Health"])
+@app.get("/api/health", tags=["Health"])
 async def api_health_check():
     """API health check endpoint"""
-    return {"status": "healthy", "api_version": "v1", "service": settings.APP_NAME}
+    return {"status": "healthy", "service": settings.APP_NAME}
 
 
 # Error handlers

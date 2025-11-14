@@ -27,7 +27,10 @@ class TransactionService:
         self.wallet_service = WalletService(db)
 
     async def create_internal_transfer(
-        self, transaction_data: TransactionCreate, org_id: uuid.UUID
+        self,
+        transaction_data: TransactionCreate,
+        org_id: uuid.UUID,
+        sender_user_id: uuid.UUID,
     ) -> Transaction:
         """
         Create an internal transfer between wallets within the same organization.
@@ -35,7 +38,7 @@ class TransactionService:
         """
         try:
             # Validate wallets belong to the same organization
-            sender_wallet = await self.wallet_service.get_wallet_by_id(
+            sender_wallet = await self.wallet_service.get_wallet_by_id(  # noqa: E501
                 uuid.UUID(transaction_data.sender_wallet_id), org_id
             )
             receiver_wallet = await self.wallet_service.get_wallet_by_id(
@@ -46,6 +49,13 @@ class TransactionService:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="One or both wallets not found",
+                )
+
+            # Explicitly verify sender wallet ownership within the service
+            if sender_wallet.user_id != sender_user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access denied to sender wallet",
                 )
 
             # Ensure wallets are active
@@ -254,3 +264,34 @@ class TransactionService:
         await self.db.refresh(transaction)
 
         return transaction
+
+    async def get_transaction_summary(
+        self, org_id: uuid.UUID
+    ) -> dict:
+        """
+        Get transaction summary for an organization, calculated at the database level.
+        """
+        query = select(
+            func.count(Transaction.id).label("total_transactions"),
+            func.sum(Transaction.amount).label("total_volume"),
+            Transaction.status,
+            Transaction.transaction_type,
+        ).where(Transaction.org_id == org_id).group_by(
+            Transaction.status, Transaction.transaction_type
+        )
+
+        result = await self.db.execute(query)
+        rows = result.all()
+
+        summary = {
+            "total_transactions": sum(row.total_transactions for row in rows),
+            "total_volume": float(sum(row.total_volume for row in rows if row.total_volume)),
+            "status_distribution": {},
+            "type_distribution": {},
+        }
+
+        for row in rows:
+            summary["status_distribution"][row.status.value] = row.total_transactions
+            summary["type_distribution"][row.transaction_type.value] = row.total_transactions
+
+        return summary

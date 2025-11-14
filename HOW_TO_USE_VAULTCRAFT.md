@@ -469,6 +469,12 @@ $transactions.transactions | Format-Table
 - Users can only have one PRIMARY wallet
 - Use BONUS or SYSTEM wallet types for additional wallets
 
+### Issue: "Max wallet limit is three per user"
+**Solution:**
+- Each user can create at most 3 wallets within their organization
+- If you need more, consider consolidating or closing existing wallets
+- API will return HTTP 400 with message: `Max wallet limit is three per user`
+
 ### Issue: "Sender and receiver wallets must be different"
 **Solution:**
 - Ensure you're not transferring to the same wallet

@@ -229,33 +229,14 @@ async def get_transaction_summary(
     - Transaction status distribution
     """
     try:
-        # Get basic transaction counts
         transaction_service = TransactionService(db)
-
-        # Get all transactions for summary
-        filters = TransactionFilter(page=1, page_size=1000)  # Get all for summary
-        transactions, total = await transaction_service.get_transactions(
-            org_id=organization.id, filters=filters
+        summary = await transaction_service.get_transaction_summary(
+            org_id=organization.id
         )
 
-        # Calculate summary statistics
-        total_volume = sum(float(txn.amount) for txn in transactions)
-        status_counts = {}
-        type_counts = {}
+        summary["currency"] = "INR"  # Assuming single currency for now
+        return summary
 
-        for txn in transactions:
-            status_counts[txn.status.value] = status_counts.get(txn.status.value, 0) + 1
-            type_counts[txn.transaction_type.value] = (
-                type_counts.get(txn.transaction_type.value, 0) + 1
-            )
-
-        return {
-            "total_transactions": total,
-            "total_volume": total_volume,
-            "status_distribution": status_counts,
-            "type_distribution": type_counts,
-            "currency": "INR",
-        }
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

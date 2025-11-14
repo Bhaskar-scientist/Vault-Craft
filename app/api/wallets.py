@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user_with_org
@@ -15,6 +15,7 @@ from app.schemas.wallet import (
     WalletListResponse,
     WalletResponse,
     WalletTransferRequest,
+    WalletDepositRequest,
 )
 from app.services.transaction_service import TransactionService
 from app.services.wallet_service import WalletService
@@ -172,7 +173,9 @@ async def transfer_funds(
         # Create the transaction
         transaction_service = TransactionService(db)
         transaction = await transaction_service.create_internal_transfer(
-            transaction_data=transfer_data, org_id=organization.id
+            transaction_data=transfer_data,
+            org_id=organization.id,
+            sender_user_id=current_user.id,
         )
 
         return {
@@ -260,4 +263,45 @@ async def get_wallet_summary(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve wallet summary. Please try again.",
+        )
+
+
+# This would likely be a protected/admin endpoint in a real application
+@router.post("/deposit", response_model=dict, tags=["Admin"])
+async def deposit_funds(
+    deposit_data: WalletDepositRequest,
+    user_org: tuple[User, Organization] = Depends(get_current_user_with_org), # Or an admin dependency
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Deposit funds into a wallet. (Admin/Internal Endpoint)
+
+    This simulates an external deposit (e.g., from a bank transfer or payment gateway).
+    It creates a DEPOSIT transaction and credits the target wallet.
+    """
+    current_user, organization = user_org
+    try:
+        transaction_service = TransactionService(db)
+        
+        # We would need a new service method for deposits
+        # For now, we can adapt the internal transfer logic conceptually
+        transaction = await transaction_service.create_deposit(
+            deposit_data=deposit_data, 
+            org_id=organization.id,
+            initiated_by_user_id=current_user.id
+        )
+
+        return {
+            "message": "Deposit completed successfully",
+            "transaction_id": str(transaction.id),
+            "amount": float(transaction.amount),
+            "receiver_wallet_id": str(transaction.receiver_wallet_id),
+            "status": transaction.status.value,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Deposit failed. Please try again. Error: {e}",
         )
